@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GlobeLink — Recherche de vols</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --sky:#1B4B6E;
+    --sky-deep:#0F2E45;
+    --cloud:#F4F7FA;
+    --line:#DCE3EA;
+    --ink:#131A22;
+    --accent:#FF7A45;
+    --muted:#6B7A89;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    font-family:'Space Grotesk', sans-serif;
+    background:var(--cloud);
+    color:var(--ink);
+  }
+  .mono{ font-family:'IBM Plex Mono', monospace; }
+
+  header{
+    background:var(--sky-deep);
+    color:white;
+    padding:20px 20px 60px;
+  }
+  header .brand{
+    display:flex; align-items:center; gap:10px; font-weight:700; font-size:20px; margin-bottom:24px;
+  }
+  header .brand .dot{ width:8px; height:8px; border-radius:50%; background:var(--accent); }
+  header h1{ font-size:26px; font-weight:600; line-height:1.3; margin-bottom:6px; }
+  header p{ opacity:0.75; font-size:14px; }
+
+  .search-card{
+    background:white; border-radius:16px; margin:-40px 16px 24px;
+    padding:20px; box-shadow:0 12px 32px rgba(15,46,69,0.12);
+  }
+  .field-row{ display:flex; gap:10px; margin-bottom:12px; }
+  .field{ flex:1; }
+  .field label{
+    display:block; font-family:'IBM Plex Mono', monospace; font-size:10px;
+    text-transform:uppercase; letter-spacing:0.06em; color:var(--muted); margin-bottom:6px;
+  }
+  .field input, .field select{
+    width:100%; border:1px solid var(--line); border-radius:10px; padding:12px;
+    font-family:'Space Grotesk', sans-serif; font-size:15px; background:var(--cloud);
+  }
+  .swap-btn{
+    align-self:flex-end; margin-bottom:12px;
+    width:40px; height:40px; border-radius:50%; border:1px solid var(--line);
+    background:white; display:flex; align-items:center; justify-content:center;
+    font-size:16px; cursor:pointer; color:var(--sky);
+  }
+  .search-btn{
+    width:100%; background:var(--accent); color:white; border:none;
+    padding:15px; border-radius:10px; font-size:15px; font-weight:600;
+    font-family:'Space Grotesk', sans-serif; cursor:pointer; margin-top:6px;
+  }
+  .search-btn:active{ opacity:0.85; }
+
+  .results{ padding:0 16px 40px; }
+  .results-head{
+    display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;
+  }
+  .results-head h2{ font-size:16px; }
+  .results-head .count{ font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--muted); }
+
+  .sort-bar{ display:flex; gap:8px; margin-bottom:16px; overflow-x:auto; }
+  .sort-chip{
+    font-family:'IBM Plex Mono', monospace; font-size:11px; text-transform:uppercase;
+    letter-spacing:0.05em; padding:8px 14px; border-radius:20px; border:1px solid var(--line);
+    background:white; white-space:nowrap; cursor:pointer; color:var(--muted);
+  }
+  .sort-chip.active{ background:var(--sky-deep); color:white; border-color:var(--sky-deep); }
+
+  .flight-card{
+    background:white; border:1px solid var(--line); border-radius:14px;
+    padding:16px; margin-bottom:12px; cursor:pointer; transition:box-shadow 0.2s ease;
+  }
+  .flight-card:active{ box-shadow:0 4px 16px rgba(15,46,69,0.1); }
+  .flight-top{ display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .airline{ display:flex; align-items:center; gap:8px; }
+  .airline .logo{
+    width:28px; height:28px; border-radius:8px; background:var(--sky);
+    display:flex; align-items:center; justify-content:center; color:white;
+    font-size:11px; font-weight:700;
+  }
+  .airline .name{ font-size:13px; font-weight:600; }
+  .badge{
+    font-family:'IBM Plex Mono', monospace; font-size:9px; text-transform:uppercase;
+    letter-spacing:0.05em; padding:3px 8px; border-radius:6px; background:#E8F5E9; color:#2E7D32;
+  }
+  .badge.stop{ background:#FFF3E0; color:#E65100; }
+
+  .flight-route{ display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+  .route-point{ text-align:center; }
+  .route-point .time{ font-size:20px; font-weight:700; }
+  .route-point .code{ font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--muted); }
+  .route-line{ flex:1; text-align:center; position:relative; }
+  .route-line .duration{ font-size:11px; color:var(--muted); margin-bottom:4px; }
+  .route-line .bar{ height:2px; background:var(--line); position:relative; }
+  .route-line .bar::after{
+    content:'✈'; position:absolute; top:-8px; left:50%; transform:translateX(-50%);
+    font-size:12px; color:var(--sky);
+  }
+  .route-line .stops{ font-size:10px; color:var(--muted); margin-top:4px; }
+
+  .flight-bottom{
+    display:flex; justify-content:space-between; align-items:flex-end;
+    border-top:1px solid var(--line); padding-top:10px;
+  }
+  .flight-bottom .price{ font-size:22px; font-weight:700; color:var(--sky-deep); }
+  .flight-bottom .per{ font-family:'IBM Plex Mono', monospace; font-size:10px; color:var(--muted); }
+  .select-btn{
+    background:var(--sky-deep); color:white; border:none; padding:10px 18px;
+    border-radius:8px; font-size:13px; font-weight:600; cursor:pointer;
+  }
+
+  .demo-notice{
+    background:#FFF8E1; border:1px solid #FFE082; border-radius:10px;
+    padding:12px 14px; margin-bottom:16px; font-size:12px; color:#7A5C00; line-height:1.5;
+  }
+
+  .overlay{
+    position:fixed; inset:0; background:rgba(19,26,34,0.5); z-index:50;
+    opacity:0; pointer-events:none; transition:opacity 0.2s ease;
+  }
+  .overlay.open{ opacity:1; pointer-events:auto; }
+  .detail-sheet{
+    position:fixed; left:0; right:0; bottom:0; z-index:51;
+    background:white; border-radius:20px 20px 0 0; padding:24px;
+    transform:translateY(100%); transition:transform 0.3s ease;
+    max-height:80vh; overflow-y:auto;
+  }
+  .detail-sheet.open{ transform:translateY(0); }
+  .detail-sheet .close{
+    display:block; margin:0 auto 16px; width:36px; height:4px;
+    background:var(--line); border-radius:2px; border:none;
+  }
+  .detail-sheet h3{ font-size:18px; margin-bottom:14px; }
+  .detail-row{
+    display:flex; justify-content:space-between; padding:10px 0;
+    border-bottom:1px solid var(--line); font-size:14px;
+  }
+  .detail-row .label{ color:var(--muted); }
+  .book-btn{
+    width:100%; background:var(--accent); color:white; border:none;
+    padding:15px; border-radius:10px; font-size:15px; font-weight:600;
+    margin-top:16px; cursor:pointer;
+  }
+
+  /* ONGLETS */
+  .tabs{ display:flex; gap:8px; margin-top:4px; }
+  .tab-btn{
+    flex:1; background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2);
+    color:white; padding:10px; border-radius:10px; font-family:'Space Grotesk', sans-serif;
+    font-size:13px; font-weight:600; cursor:pointer; opacity:0.6;
+  }
+  .tab-btn.active{ background:white; color:var(--sky-deep); opacity:1; }
+
+  /* HÔTELS */
+  .hotel-card{
+    background:white; border:1px solid var(--line); border-radius:14px;
+    overflow:hidden; margin-bottom:12px; cursor:pointer;
+  }
+  .hotel-image{
+    height:140px; background:linear-gradient(135deg, var(--sky), var(--sky-deep));
+    display:flex; align-items:center; justify-content:center;
+    color:rgba(255,255,255,0.6); font-family:'IBM Plex Mono', monospace; font-size:11px;
+  }
+  .hotel-body{ padding:14px 16px; }
+  .hotel-top{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px; }
+  .hotel-name{ font-size:15px; font-weight:700; }
+  .hotel-stars{ font-size:11px; color:var(--accent); }
+  .hotel-location{ font-size:12px; color:var(--muted); margin-bottom:8px; }
+  .hotel-amenities{ display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+  .amenity-chip{
+    font-family:'IBM Plex Mono', monospace; font-size:9px; text-transform:uppercase;
+    letter-spacing:0.04em; padding:4px 9px; border-radius:12px; background:var(--cloud); color:var(--muted);
+  }
+  .hotel-bottom{
+    display:flex; justify-content:space-between; align-items:flex-end;
+    border-top:1px solid var(--line); padding-top:10px;
+  }
+  .hotel-rating{
+    display:flex; align-items:center; gap:6px; font-size:12px; color:var(--muted);
+  }
+  .hotel-rating .score{
+    background:var(--sky-deep); color:white; font-weight:700; font-size:12px;
+    padding:3px 7px; border-radius:6px;
+  }
+
+  /* ONGLETS SCROLL */
+  .tabs{ overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:2px; }
+  .tab-btn{ flex-shrink:0; padding:10px 14px; }
+
+  /* TAXI */
+  .taxi-option{
+    background:white; border:1px solid var(--line); border-radius:14px;
+    padding:14px 16px; margin-bottom:10px; display:flex; align-items:center;
+    justify-content:space-between; cursor:pointer;
+  }
+  .taxi-option .left{ display:flex; align-items:center; gap:12px; }
+  .taxi-icon{
+    width:44px; height:44px; border-radius:10px; background:var(--cloud);
+    display:flex; align-items:center; justify-content:center; font-size:20px;
+  }
+  .taxi-name{ font-size:14px; font-weight:700; }
+  .taxi-eta{ font-size:12px; color:var(--muted); }
+  .taxi-price{ font-size:17px; font-weight:700; color:var(--sky-deep); }
+
+  /* DEVISE */
+  .currency-card{ background:white; border:1px solid var(--line); border-radius:14px; padding:20px; }
+  .currency-row{ display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+  .currency-row input{
+    flex:1; border:1px solid var(--line); border-radius:10px; padding:14px;
+    font-size:22px; font-weight:700; font-family:'Space Grotesk', sans-serif; background:var(--cloud);
+  }
+  .currency-row select{
+    border:1px solid var(--line); border-radius:10px; padding:14px; background:white;
+    font-family:'IBM Plex Mono', monospace; font-weight:600; font-size:14px;
+  }
+  .currency-swap{ text-align:center; margin:4px 0; }
+  .currency-swap button{
+    width:36px; height:36px; border-radius:50%; border:1px solid var(--line);
+    background:var(--cloud); font-size:14px; cursor:pointer;
+  }
+  .rate-note{ font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--muted); text-align:center; margin-top:10px; }
+
+  /* TRADUCTION */
+  .translate-card{ background:white; border:1px solid var(--line); border-radius:14px; padding:16px; }
+  .translate-langs{ display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .translate-langs select{
+    flex:1; border:1px solid var(--line); border-radius:10px; padding:12px; background:var(--cloud);
+    font-family:'Space Grotesk', sans-serif; font-size:14px;
+  }
+  .translate-input{
+    width:100%; border:1px solid var(--line); border-radius:10px; padding:14px;
+    font-size:15px; font-family:'Space Grotesk', sans-serif; min-height:80px; background:var(--cloud); resize:vertical;
+  }
+  .translate-output{
+    margin-top:12px; background:var(--cloud); border-radius:10px; padding:14px;
+    min-height:60px; font-size:15px; font-weight:600; color:var(--sky-deep);
+  }
+  .phrase-chips{ display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; }
+  .phrase-chip{
+    font-size:12px; background:var(--cloud); border:1px solid var(--line);
+    border-radius:16px; padding:6px 12px; cursor:pointer; color:var(--muted);
+  }
+
+  /* ITINÉRAIRE */
+  .itin-day{ background:white; border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:12px; }
+  .itin-day-head{ display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .itin-day-head h4{ font-size:15px; }
+  .itin-day-head button{ background:none; border:none; color:var(--muted); font-size:12px; cursor:pointer; }
+  .itin-activity{
+    display:flex; gap:10px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); font-size:13px;
+  }
+  .itin-activity:last-child{ border-bottom:none; }
+  .itin-activity input{
+    flex:1; border:none; background:none; font-size:13px; font-family:'Space Grotesk', sans-serif; padding:4px 0;
+  }
+  .itin-activity .remove-act{ background:none; border:none; color:var(--muted); cursor:pointer; font-size:14px; }
+  .add-activity-btn{
+    width:100%; background:var(--cloud); border:1px dashed var(--line); border-radius:8px;
+    padding:10px; font-size:12px; color:var(--muted); margin-top:8px; cursor:pointer;
+  }
+  .add-day-btn{
+    width:100%; background:var(--sky-deep); color:white; border:none;
+    padding:14px; border-radius:10px; font-weight:600; cursor:pointer; margin-top:4px;
+  }
+
+  /* PORTEFEUILLE */
+  .wallet-balance-card{
+    background:linear-gradient(135deg, var(--sky-deep), var(--sky));
+    border-radius:16px; padding:24px; color:white; margin-bottom:16px;
+  }
+  .wallet-balance-card .label{ font-family:'IBM Plex Mono', monospace; font-size:11px; opacity:0.7; text-transform:uppercase; letter-spacing:0.06em; }
+  .wallet-balance-card .amount{ font-size:36px; font-weight:700; margin:8px 0 16px; }
+  .wallet-actions{ display:flex; gap:10px; }
+  .wallet-actions button{
+    flex:1; background:rgba(255,255,255,0.15); border:1px solid rgba(255,255,255,0.3);
+    color:white; padding:11px; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer;
+  }
+  .wallet-section-title{ font-size:14px; font-weight:700; margin:20px 0 10px; }
+  .transaction{
+    background:white; border:1px solid var(--line); border-radius:12px;
+    padding:12px 14px; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between;
+  }
+  .transaction .left{ display:flex; align-items:center; gap:10px; }
+  .transaction .icon{
+    width:36px; height:36px; border-radius:10px; background:var(--cloud);
+    display:flex; align-items:center; justify-content:center; font-size:16px;
+  }
+  .transaction .name{ font-size:13px; font-weight:600; }
+  .transaction .date{ font-size:11px; color:var(--muted); }
+  .transaction .amount{ font-size:14px; font-weight:700; }
+  .transaction .amount.positive{ color:#2E7D32; }
+  .transaction .amount.negative{ color:var(--ink); }
+
+  /* GPS */
+  .gps-card{ background:white; border:1px solid var(--line); border-radius:14px; padding:20px; text-align:center; }
+  .gps-btn{
+    background:var(--sky-deep); color:white; border:none; padding:15px 24px;
+    border-radius:10px; font-weight:600; font-size:14px; cursor:pointer;
+  }
+  .gps-coords{ font-family:'IBM Plex Mono', monospace; font-size:13px; color:var(--muted); margin:14px 0; }
+  .gps-status{ font-size:13px; color:var(--muted); margin-bottom:14px; }
+  .landmark-list{ margin-top:18px; text-align:left; }
+  .landmark-item{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:10px 0; border-bottom:1px solid var(--line); font-size:13px;
+  }
+  .landmark-item:last-child{ border-bottom:none; }
+  .landmark-dist{ font-family:'IBM Plex Mono', monospace; font-weight:600; color:var(--sky-deep); }
+
+  /* ASSISTANT IA */
+  .chat-card{ background:white; border:1px solid var(--line); border-radius:14px; padding:16px; display:flex; flex-direction:column; height:65vh; }
+  .chat-messages{ flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:10px; margin-bottom:12px; }
+  .chat-msg{ padding:10px 14px; border-radius:12px; font-size:14px; line-height:1.5; max-width:85%; }
+  .chat-msg.user{ align-self:flex-end; background:var(--sky-deep); color:white; }
+  .chat-msg.ai{ align-self:flex-start; background:var(--cloud); }
+  .chat-msg.thinking{ opacity:0.5; font-style:italic; }
+  .chat-empty{ color:var(--muted); font-size:13px; text-align:center; margin-top:30px; }
+  .chat-input-row{ display:flex; gap:8px; border-top:1px solid var(--line); padding-top:12px; }
+  .chat-input-row input{
+    flex:1; border:1px solid var(--line); border-radius:20px; padding:12px 16px;
+    font-family:'Space Grotesk', sans-serif; font-size:14px; background:var(--cloud);
+  }
+  .chat-input-row button{
+    background:var(--sky-deep); color:white; border:none; border-radius:20px;
+    padding:0 20px; font-weight:600; cursor:pointer;
+  }
+
+  /* COMPTE */
+  .auth-card{ background:white; border:1px solid var(--line); border-radius:14px; padding:20px; }
+  .auth-card input{
+    width:100%; border:1px solid var(--line); border-radius:10px; padding:13px;
+    font-family:'Space Grotesk', sans-serif; font-size:15px; background:var(--cloud); margin-bottom:10px;
+  }
+  .auth-btn{
+    width:100%; background:var(--sky-deep); color:white; border:none;
+    padding:14px; border-radius:10px; font-weight:600; cursor:pointer; margin-bottom:8px;
+  }
+  .auth-btn.secondary{ background:var(--cloud); color:var(--sky-deep); border:1px solid var(--line); }
+  .auth-msg{ font-size:13px; text-align:center; margin-top:10px; color:var(--muted); }
+  .user-card{ background:white; border:1px solid var(--line); border-radius:14px; padding:20px; text-align:center; }
+  .user-card .avatar{
+    width:56px; height:56px; border-radius:50%; background:var(--sky-deep); color:white;
+    display:flex; align-items:center; justify-content:center; font-size:22px; font-weight:700;
+    margin:0 auto 12px;
+  }
+
+  /* AVIS */
+  .review-form{ background:white; border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:20px; }
+  .review-form input, .review-form select, .review-form textarea{
+    width:100%; border:1px solid var(--line); border-radius:10px; padding:12px;
+    font-family:'Space Grotesk', sans-serif; font-size:14px; background:var(--cloud); margin-bottom:10px;
+  }
+  .star-picker{ display:flex; gap:6px; margin-bottom:12px; font-size:26px; }
+  .star-picker span{ cursor:pointer; opacity:0.3; }
+  .star-picker span.filled{ opacity:1; }
+  .review-item{ background:white; border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:10px; }
+  .review-item .top{ display:flex; justify-content:space-between; margin-bottom:6px; }
+  .review-item .item-name{ font-weight:700; font-size:14px; }
+  .review-item .stars{ color:var(--accent); font-size:13px; }
+  .review-item .comment{ font-size:13px; color:var(--ink); line-height:1.5; }
+  .review-item .meta{ font-family:'IBM Plex Mono', monospace; font-size:10px; color:var(--muted); margin-top:6px; }
+
+  /* MARKETPLACE */
+  .service-item{ background:white; border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:10px; }
+  .service-item .top{ display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  .service-item .title{ font-weight:700; font-size:15px; }
+  .service-item .category{
+    font-family:'IBM Plex Mono', monospace; font-size:9px; text-transform:uppercase;
+    background:var(--cloud); padding:3px 8px; border-radius:6px; color:var(--sky-deep);
+  }
+  .service-item .desc{ font-size:13px; color:var(--ink); line-height:1.5; margin-bottom:8px; }
+  .service-item .bottom{ display:flex; justify-content:space-between; align-items:center; }
+  .service-item .price{ font-weight:700; color:var(--sky-deep); }
+  .service-item .contact-btn{
+    background:var(--accent); color:white; border:none; padding:8px 14px;
+    border-radius:8px; font-size:12px; font-weight:600; cursor:pointer;
+  }
+</style>
