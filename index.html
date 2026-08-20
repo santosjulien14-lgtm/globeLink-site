@@ -389,3 +389,512 @@
     border-radius:8px; font-size:12px; font-weight:600; cursor:pointer;
   }
 </style>
+  </head>
+<body>
+
+<header>
+  <div class="brand"><span class="dot"></span> GLOBELINK</div>
+  <h1 id="pageTitle">Trouve ton prochain vol.</h1>
+  <p id="pageSubtitle">Compare les prix, choisis ton siège, décolle.</p>
+  <div class="tabs">
+    <button class="tab-btn active" id="tabFlights" onclick="switchTab('flights')">✈️ Vols</button>
+    <button class="tab-btn" id="tabHotels" onclick="switchTab('hotels')">🏨 Hôtels</button>
+    <button class="tab-btn" id="tabTaxi" onclick="switchTab('taxi')">🚕 Taxi</button>
+    <button class="tab-btn" id="tabDevise" onclick="switchTab('devise')">💱 Devise</button>
+    <button class="tab-btn" id="tabTraduction" onclick="switchTab('traduction')">🗣️ Traduction</button>
+    <button class="tab-btn" id="tabItineraire" onclick="switchTab('itineraire')">📋 Itinéraire</button>
+    <button class="tab-btn" id="tabPortefeuille" onclick="switchTab('portefeuille')">💳 Portefeuille</button>
+    <button class="tab-btn" id="tabGps" onclick="switchTab('gps')">📍 GPS</button>
+    <button class="tab-btn" id="tabAssistant" onclick="switchTab('assistant')">🤖 Assistant</button>
+    <button class="tab-btn" id="tabCompte" onclick="switchTab('compte')">👤 Compte</button>
+    <button class="tab-btn" id="tabAvis" onclick="switchTab('avis')">⭐ Avis</button>
+    <button class="tab-btn" id="tabMarketplace" onclick="switchTab('marketplace')">🏪 Marketplace</button>
+  </div>
+</header>
+
+<div id="flightsPanel">
+  <div class="search-card">
+    <div class="field-row">
+      <div class="field">
+        <label>Départ</label>
+        <input type="text" id="origin" value="Cotonou (COO)">
+      </div>
+      <button class="swap-btn" onclick="swapFields()">⇅</button>
+      <div class="field">
+        <label>Arrivée</label>
+        <input type="text" id="destination" value="Paris (CDG)">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Départ le</label>
+        <input type="date" id="departDate">
+      </div>
+      <div class="field">
+        <label>Passagers</label>
+        <select id="passengers">
+          <option>1 passager</option>
+          <option>2 passagers</option>
+          <option>3 passagers</option>
+          <option>4 passagers</option>
+        </select>
+      </div>
+    </div>
+    <button class="search-btn" onclick="searchFlights()">Rechercher des vols</button>
+  </div>
+
+  <div class="results" id="resultsSection" style="display:none;">
+    <div class="demo-notice">
+      ✈️ Résultats de démonstration — pas encore connecté à une vraie base de vols en temps réel. L'interface est prête à recevoir de vraies données plus tard.
+    </div>
+    <div class="results-head">
+      <h2 id="routeTitle">Vols trouvés</h2>
+      <span class="count" id="resultCount">0 résultats</span>
+    </div>
+    <div class="sort-bar">
+      <div class="sort-chip active" onclick="sortResults('price')">Prix</div>
+      <div class="sort-chip" onclick="sortResults('duration')">Durée</div>
+      <div class="sort-chip" onclick="sortResults('departure')">Départ tôt</div>
+    </div>
+    <div id="flightList"></div>
+  </div>
+</div>
+
+<div id="hotelsPanel" style="display:none;">
+  <div class="search-card">
+    <div class="field-row">
+      <div class="field" style="flex:1;">
+        <label>Destination</label>
+        <input type="text" id="hotelDestination" value="Paris, France">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Arrivée</label>
+        <input type="date" id="checkinDate">
+      </div>
+      <div class="field">
+        <label>Départ</label>
+        <input type="date" id="checkoutDate">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>Voyageurs</label>
+        <select id="guests">
+          <option>1 adulte</option>
+          <option>2 adultes</option>
+          <option>2 adultes, 1 enfant</option>
+          <option>Famille (4)</option>
+        </select>
+      </div>
+    </div>
+    <button class="search-btn" onclick="searchHotels()">Rechercher des hôtels</button>
+  </div>
+
+  <div class="results" id="hotelResultsSection" style="display:none;">
+    <div class="demo-notice">
+      🏨 Résultats de démonstration — pas encore connecté à une vraie base d'hôtels en temps réel. L'interface est prête à recevoir de vraies données plus tard.
+    </div>
+    <div class="results-head">
+      <h2 id="hotelRouteTitle">Hôtels trouvés</h2>
+      <span class="count" id="hotelResultCount">0 résultats</span>
+    </div>
+    <div class="sort-bar">
+      <div class="sort-chip active" onclick="sortHotels('price')">Prix</div>
+      <div class="sort-chip" onclick="sortHotels('rating')">Mieux notés</div>
+      <div class="sort-chip" onclick="sortHotels('stars')">Étoiles</div>
+    </div>
+    <div id="hotelList"></div>
+  </div>
+</div>
+
+<div id="taxiPanel" style="display:none;">
+  <div class="search-card">
+    <div class="field-row">
+      <div class="field" style="flex:1;">
+        <label>Prise en charge</label>
+        <input type="text" id="taxiPickup" value="Aéroport Cotonou (COO)">
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field" style="flex:1;">
+        <label>Destination</label>
+        <input type="text" id="taxiDropoff" value="Centre-ville">
+      </div>
+    </div>
+    <button class="search-btn" onclick="searchTaxis()">Voir les options</button>
+  </div>
+  <div class="results" id="taxiResultsSection" style="display:none;">
+    <div class="demo-notice">
+      🚕 Résultats de démonstration — pas encore connecté à un vrai service de VTC/taxi. L'interface est prête à recevoir de vraies données plus tard.
+    </div>
+    <div id="taxiList"></div>
+  </div>
+</div>
+
+<div id="devisePanel" style="display:none;">
+  <div class="results" style="padding-top:24px;">
+    <div class="demo-notice">
+      💱 Taux de change fixes pour la démo — pas encore connecté à un taux en temps réel.
+    </div>
+    <div class="currency-card">
+      <div class="currency-row">
+        <input type="number" id="amountFrom" value="100" oninput="convertCurrency()">
+        <select id="currencyFrom" onchange="convertCurrency()">
+          <option value="EUR">EUR — Euro</option>
+          <option value="USD">USD — Dollar US</option>
+          <option value="XOF" selected>XOF — Franc CFA</option>
+          <option value="GBP">GBP — Livre sterling</option>
+        </select>
+      </div>
+      <div class="currency-swap"><button onclick="swapCurrencies()">⇅</button></div>
+      <div class="currency-row">
+        <input type="number" id="amountTo" readonly>
+        <select id="currencyTo" onchange="convertCurrency()">
+          <option value="EUR" selected>EUR — Euro</option>
+          <option value="USD">USD — Dollar US</option>
+          <option value="XOF">XOF — Franc CFA</option>
+          <option value="GBP">GBP — Livre sterling</option>
+        </select>
+      </div>
+      <p class="rate-note" id="rateNote"></p>
+    </div>
+  </div>
+</div>
+
+<div id="traductionPanel" style="display:none;">
+  <div class="results" style="padding-top:24px;">
+    <div class="demo-notice">
+      🗣️ Traductions de démonstration limitées à quelques phrases courantes de voyage — pas encore connecté à un vrai service de traduction.
+    </div>
+    <div class="translate-card">
+      <div class="translate-langs">
+        <select id="langFrom">
+          <option value="fr">Français</option>
+          <option value="en">Anglais</option>
+        </select>
+        <span>→</span>
+        <select id="langTo">
+          <option value="en">Anglais</option>
+          <option value="fr">Français</option>
+        </select>
+      </div>
+      <textarea class="translate-input" id="translateInput" placeholder="Écris une phrase, ou choisis-en une ci-dessous..."></textarea>
+      <div class="translate-output" id="translateOutput">La traduction s'affichera ici.</div>
+      <button class="search-btn" style="margin-top:12px;" onclick="translateText()">Traduire</button>
+      <div class="phrase-chips" id="phraseChips"></div>
+    </div>
+  </div>
+</div>
+
+<div id="itinerairePanel" style="display:none;">
+  <div class="results" style="padding-top:24px;">
+    <div class="demo-notice">
+      📋 Planifie ton voyage jour par jour. Tout est sauvegardé sur cet appareil pendant la session.
+    </div>
+    <div id="itinDaysList"></div>
+    <button class="add-day-btn" onclick="addItinDay()">+ Ajouter un jour</button>
+  </div>
+</div>
+
+<div id="portefeuillePanel" style="display:none;">
+  <div class="results" style="padding-top:24px;">
+    <div class="demo-notice">
+      💳 Portefeuille de démonstration — les fonds ne sont pas réels, rien n'est débité nulle part.
+    </div>
+    <div class="wallet-balance-card">
+      <div class="label">Solde disponible</div>
+      <div class="amount" id="walletBalance">0 €</div>
+      <div class="wallet-actions">
+        <button onclick="addFunds()">+ Ajouter des fonds</button>
+        <button onclick="alert('Le retrait réel nécessite un vrai compte bancaire connecté — pas encore branché.')">Retirer</button>
+      </div>
+    </div>
+    <div class="wallet-section-title">Historique</div>
+    <div id="transactionsList"></div>
+  </div>
+</div>
+
+<div id="gpsPanel" style="display:none;">
+  <div class="results" style="padding-top:24px;">
+    <div class="demo-notice">
+      📍 Fonctionnalité réelle — utilise la vraie position GPS de ton téléphone (avec ton autorisation). Seules les distances aux points d'intérêt sont indicatives.
+    </div>
+    <div class="gps-card">
+      <button class="gps-btn" onclick="getMyLocation()">Localiser ma position</button>
+      <div class="gps-status" id="gpsStatus"></div>
+      <div class="gps-coords" id="gpsCoords"></div>
+      <div class="landmark-list" id="landmarkList"></div>
+    </div>
+  </div>
+</div>
+
+<div id="assistantPanel" style="display:none;">
+  <div class="results" style="padding-top:24px;">
+    <div class="demo-notice">
+      🤖 Cet assistant utilise un accès IA disponible uniquement dans cette conversation Claude — il ne fonctionnera pas encore une fois le site déployé sur Vercel, sans une vraie clé API branchée (comme pour Stripe).
+    </div>
+    <div class="chat-card">
+      <div class="chat-messages" id="chatMessages">
+        <p class="chat-empty">Pose une question sur ta destination, ton itinéraire, ou les formalités de voyage...</p>
+      </div>
+      <div class="chat-input-row">
+        <input type="text" id="chatInput" placeholder="Écris ta question..." onkeypress="if(event.key==='Enter') sendChatMsg()">
+        <button onclick="sendChatMsg()">Envoyer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="comptePanel" style="display:none;">
+<div class="results" style="padding-top:24px;">
+    <div id="authArea"></div>
+  </div>
+</div>
+
+<div id="avisPanel" style="display:none;">
+  <div class="results" style="padding-top:24px;">
+    <div class="demo-notice" id="avisNotice">
+      ⭐ Connecte-toi dans l'onglet Compte pour pouvoir poster un avis. Tout le monde peut lire les avis.
+    </div>
+    <div class="review-form" id="reviewForm" style="display:none;">
+      <input type="text" id="reviewItemName" placeholder="Nom (hôtel, restaurant, vol...)">
+      <select id="reviewItemType">
+        <option value="Hôtel">Hôtel</option>
+        <option value="Vol">Vol</option>
+        <option value="Restaurant">Restaurant</option>
+        <option value="Activité">Activité</option>
+        <option value="Autre">Autre</option>
+      </select>
+      <div class="star-picker" id="starPicker">
+        <span onclick="setRating(1)">★</span><span onclick="setRating(2)">★</span><span onclick="setRating(3)">★</span><span onclick="setRating(4)">★</span><span onclick="setRating(5)">★</span>
+      </div>
+      <textarea id="reviewComment" placeholder="Ton avis..." rows="3"></textarea>
+      <button class="auth-btn" onclick="submitReview()">Publier l'avis</button>
+    </div>
+    <div id="reviewsList"></div>
+  </div>
+</div>
+
+<div id="marketplacePanel" style="display:none;">
+  <div class="results" style="padding-top:24px;">
+    <div class="demo-notice" id="marketNotice">
+      🏪 Connecte-toi dans l'onglet Compte pour publier un service (chauffeur, guide, hôtel...). Tout le monde peut voir les services.
+    </div>
+    <div class="review-form" id="serviceForm" style="display:none;">
+      <select id="serviceCategory">
+        <option value="Taxi">Taxi / Chauffeur</option>
+        <option value="Guide">Guide local</option>
+        <option value="Hôtel">Hôtel</option>
+        <option value="Restaurant">Restaurant</option>
+        <option value="Activité">Activité / Excursion</option>
+        <option value="Location de voiture">Location de voiture</option>
+      </select>
+      <input type="text" id="serviceTitle" placeholder="Titre du service (ex: Chauffeur aéroport Cotonou)">
+      <textarea id="serviceDesc" placeholder="Description du service..." rows="2"></textarea>
+      <input type="text" id="servicePrice" placeholder="Prix (ex: 5000 F / trajet)">
+      <input type="text" id="serviceContact" placeholder="Contact (téléphone ou WhatsApp)">
+      <button class="auth-btn" onclick="submitService()">Publier le service</button>
+    </div>
+    <div id="servicesList"></div>
+  </div>
+</div>
+<div class="overlay" id="overlay" onclick="closeDetail()"></div>
+<div class="detail-sheet" id="detailSheet">
+  <button class="close" onclick="closeDetail()"></button>
+  <div id="detailContent"></div>
+</div>
+
+<script>
+  const AIRLINES = [
+    { code: 'AF', name: 'Air France' },
+    { code: 'RA', name: 'Royal Air Maroc' },
+    { code: 'ET', name: 'Ethiopian Airlines' },
+    { code: 'TK', name: 'Turkish Airlines' },
+    { code: 'AN', name: 'Air Sénégal' }
+  ];
+
+  let currentFlights = [];
+
+  function swapFields(){
+    const o = document.getElementById('origin');
+    const d = document.getElementById('destination');
+    [o.value, d.value] = [d.value, o.value];
+  }
+
+  function generateMockFlights(origin, destination){
+    const flights = [];
+    const count = 5 + Math.floor(Math.random() * 3);
+    for(let i = 0; i < count; i++){
+      const airline = AIRLINES[Math.floor(Math.random() * AIRLINES.length)];
+      const depHour = 6 + Math.floor(Math.random() * 16);
+      const depMin = Math.random() > 0.5 ? '00' : '30';
+      const durationH = 5 + Math.floor(Math.random() * 8);
+      const durationM = Math.random() > 0.5 ? 0 : 30;
+      const arrHour = (depHour + durationH) % 24;
+      const stops = Math.random() > 0.6 ? 1 : 0;
+      const price = 280 + Math.floor(Math.random() * 620);
+      flights.push({
+        airline: airline.name,
+        code: airline.code,
+        depTime: `${String(depHour).padStart(2,'0')}:${depMin}`,
+        arrTime: `${String(arrHour).padStart(2,'0')}:${depMin}`,
+        duration: `${durationH}h${durationM ? durationM : ''}`,
+        durationMinutes: durationH * 60 + durationM,
+        stops: stops,
+        price: price,
+        origin: origin,
+        destination: destination
+      });
+    }
+    return flights;
+  }
+
+  function searchFlights(){
+    const origin = document.getElementById('origin').value || 'Départ';
+    const destination = document.getElementById('destination').value || 'Arrivée';
+    currentFlights = generateMockFlights(origin, destination);
+    sortResults('price');
+    document.getElementById('routeTitle').textContent = `${origin} → ${destination}`;
+    document.getElementById('resultsSection').style.display = 'block';
+    document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function sortResults(by){
+    document.querySelectorAll('.sort-chip').forEach(c => c.classList.remove('active'));
+    event.target.classList.add('active');
+
+    if(by === 'price') currentFlights.sort((a,b) => a.price - b.price);
+    if(by === 'duration') currentFlights.sort((a,b) => a.durationMinutes - b.durationMinutes);
+    if(by === 'departure') currentFlights.sort((a,b) => a.depTime.localeCompare(b.depTime));
+
+    renderFlights();
+  }
+
+  function renderFlights(){
+    const list = document.getElementById('flightList');
+    document.getElementById('resultCount').textContent = `${currentFlights.length} résultats`;
+    list.innerHTML = currentFlights.map((f, i) => `
+      <div class="flight-card" onclick="openDetail(${i})">
+        <div class="flight-top">
+          <div class="airline">
+            <div class="logo">${f.code}</div>
+            <div class="name">${f.airline}</div>
+          </div>
+          <span class="badge ${f.stops > 0 ? 'stop' : ''}">${f.stops === 0 ? 'Direct' : f.stops + ' escale'}</span>
+        </div>
+        <div class="flight-route">
+          <div class="route-point">
+            <div class="time">${f.depTime}</div>
+            <div class="code">${f.origin.slice(-4,-1)}</div>
+          </div>
+          <div class="route-line">
+            <div class="duration">${f.duration}</div>
+            <div class="bar"></div>
+            <div class="stops">${f.stops === 0 ? 'Vol direct' : f.stops + ' escale'}</div>
+          </div>
+          <div class="route-point">
+            <div class="time">${f.arrTime}</div>
+            <div class="code">${f.destination.slice(-4,-1)}</div>
+          </div>
+        </div>
+        <div class="flight-bottom">
+          <div>
+            <div class="price">${f.price} €</div>
+            <div class="per mono">par personne</div>
+          </div>
+          <button class="select-btn">Voir détails</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function openDetail(index){
+    const f = currentFlights[index];
+    document.getElementById('detailContent').innerHTML = `
+      <h3>${f.airline} — ${f.origin} → ${f.destination}</h3>
+      <div class="detail-row"><span class="label">Départ</span><span>${f.depTime}</span></div>
+      <div class="detail-row"><span class="label">Arrivée</span><span>${f.arrTime}</span></div>
+      <div class="detail-row"><span class="label">Durée</span><span>${f.duration}</span></div>
+      <div class="detail-row"><span class="label">Escales</span><span>${f.stops === 0 ? 'Vol direct' : f.stops + ' escale'}</span></div>
+      <div class="detail-row"><span class="label">Prix total</span><span>${f.price} €</span></div>
+      <button class="book-btn" onclick="startPayment(${f.price}, '${f.airline} — ${f.origin} → ${f.destination}')">Réserver ce vol</button>
+    `;
+    document.getElementById('overlay').classList.add('open');
+    document.getElementById('detailSheet').classList.add('open');
+  }
+
+  function closeDetail(){
+    document.getElementById('overlay').classList.remove('open');
+    document.getElementById('detailSheet').classList.remove('open');
+  }
+
+  // Date par défaut : demain
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  document.getElementById('departDate').value = tomorrow.toISOString().split('T')[0];
+
+  const in3days = new Date();
+  in3days.setDate(in3days.getDate() + 3);
+  const in5days = new Date();
+  in5days.setDate(in5days.getDate() + 5);
+  document.getElementById('checkinDate').value = in3days.toISOString().split('T')[0];
+  document.getElementById('checkoutDate').value = in5days.toISOString().split('T')[0];
+
+  /* ---------- ONGLETS ---------- */
+  const TAB_TITLES = {
+    flights: ['Trouve ton prochain vol.', 'Compare les prix, choisis ton siège, décolle.'],
+    hotels: ['Trouve ton prochain hôtel.', 'Compare les prix, choisis ta chambre, réserve.'],
+    taxi: ['Ton trajet t\'attend.', 'Réserve ton transport en quelques secondes.'],
+    devise: ['Convertis tes devises.', 'Sais toujours combien tu dépenses vraiment.'],
+    traduction: ['Parle la langue du voyage.', 'Traduis les phrases essentielles.'],
+    itineraire: ['Organise ton voyage.', 'Planifie chaque jour, activité par activité.'],
+    portefeuille: ['Ton argent de voyage.', 'Suis ton solde et tes dépenses.'],
+    gps: ['Où es-tu maintenant ?', 'Ta position, en temps réel.'],
+    assistant: ['Ton assistant de voyage.', 'Pose n\'importe quelle question sur ton voyage.'],
+    compte: ['Ton compte GlobeLink.', 'Connecte-toi pour tout personnaliser.'],
+    avis: ['Avis des voyageurs.', 'Lis et partage ton expérience.'],
+    marketplace: ['Le Marketplace GlobeLink.', 'Chauffeurs, guides, hôtels — trouve un pro sur place.']
+  };
+  function switchTab(tab){
+    ['Flights','Hotels','Taxi','Devise','Traduction','Itineraire','Portefeuille','Gps','Assistant','Compte','Avis','Marketplace'].forEach(t => {
+      document.getElementById('tab' + t).classList.toggle('active', t.toLowerCase() === tab);
+    });
+    ['flightsPanel','hotelsPanel','taxiPanel','devisePanel','traductionPanel','itinerairePanel','portefeuillePanel','gpsPanel','assistantPanel','comptePanel','avisPanel','marketplacePanel'].forEach(p => {
+      document.getElementById(p).style.display = p.startsWith(tab) ? 'block' : 'none';
+    });
+    document.getElementById('pageTitle').textContent = TAB_TITLES[tab][0];
+    document.getElementById('pageSubtitle').textContent = TAB_TITLES[tab][1];
+    if(tab === 'avis') loadReviews();
+    if(tab === 'marketplace') loadServices();
+  }
+
+  /* ---------- PORTEFEUILLE ---------- */
+  let walletBalance = 250;
+  let transactions = [
+    { name: 'Dépôt initial', date: 'Aujourd\'hui', amount: 250, positive: true, icon: '💰' }
+  ];
+  function renderWallet(){
+    document.getElementById('walletBalance').textContent = walletBalance.toFixed(2) + ' €';
+    const list = document.getElementById('transactionsList');
+    list.innerHTML = transactions.map(t => `
+      <div class="transaction">
+        <div class="left">
+          <div class="icon">${t.icon}</div>
+          <div>
+            <div class="name">${t.name}</div>
+            <div class="date">${t.date}</div>
+          </div>
+        </div>
+        <div class="amount ${t.positive ? 'positive' : 'negative'}">${t.positive ? '+' : '-'}${Math.abs(t.amount).toFixed(2)} €</div>
+      </div>
+    `).join('');
+  }
+  function addFunds(){
+    const amount = parseFloat(prompt('Combien veux-tu ajouter (€) ?', '50'));
+    if(!amount || amount <= 0) return;
+    walletBalance += amount;
+    transactions.unshift({ name: 'Ajout de fonds', date: 'À l\'instant', amount: amount, positive: true, icon: '➕' });
+    renderWallet();
+  }
