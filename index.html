@@ -1148,3 +1148,234 @@ renderWallet();
 
   /* ---------- TAXI ---------- */
   const TAXI_TYPES = [
+    { icon: '🚗', name: 'Éco', base: 1 },
+    { icon: '🚙', name: 'Confort', base: 1.5 },
+    { icon: '🚐', name: 'Van (jusqu\'à 6)', base: 2.1 },
+    { icon: '🏍️', name: 'Moto-taxi', base: 0.5 }
+  ];
+  function searchTaxis(){
+    const basePrice = 2000 + Math.floor(Math.random() * 3000);
+    const list = document.getElementById('taxiList');
+    list.innerHTML = TAXI_TYPES.map(t => `
+      <div class="taxi-option" onclick="alert('La réservation réelle nécessite un partenariat avec un service de VTC — pas encore branché.')">
+        <div class="left">
+          <div class="taxi-icon">${t.icon}</div>
+          <div>
+            <div class="taxi-name">${t.name}</div>
+            <div class="taxi-eta">${3 + Math.floor(Math.random()*10)} min d'attente</div>
+          </div>
+        </div>
+        <div class="taxi-price">${Math.round(basePrice * t.base)} F</div>
+      </div>
+    `).join('');
+    document.getElementById('taxiResultsSection').style.display = 'block';
+  }
+
+  /* ---------- DEVISE ---------- */
+  const RATES_TO_EUR = { EUR: 1, USD: 0.92, XOF: 0.00152, GBP: 1.17 };
+  function convertCurrency(){
+    const amount = parseFloat(document.getElementById('amountFrom').value) || 0;
+    const from = document.getElementById('currencyFrom').value;
+    const to = document.getElementById('currencyTo').value;
+    const inEur = amount * RATES_TO_EUR[from];
+    const result = inEur / RATES_TO_EUR[to];
+    document.getElementById('amountTo').value = result.toFixed(2);
+    const rate = RATES_TO_EUR[from] / RATES_TO_EUR[to];
+    document.getElementById('rateNote').textContent = `1 ${from} = ${rate.toFixed(4)} ${to} (taux fixe de démonstration)`;
+  }
+  function swapCurrencies(){
+    const from = document.getElementById('currencyFrom');
+    const to = document.getElementById('currencyTo');
+    [from.value, to.value] = [to.value, from.value];
+    convertCurrency();
+  }
+
+  /* ---------- TRADUCTION ---------- */
+  const PHRASES = {
+    fr: ["Bonjour, comment allez-vous ?", "Où sont les toilettes ?", "Combien ça coûte ?", "Je voudrais réserver une table", "Pouvez-vous m'aider ?", "Merci beaucoup"],
+    en: ["Hello, how are you?", "Where is the bathroom?", "How much does it cost?", "I would like to book a table", "Can you help me?", "Thank you very much"]
+  };
+  function translateText(){
+    const input = document.getElementById('translateInput').value.trim();
+    const from = document.getElementById('langFrom').value;
+    const to = document.getElementById('langTo').value;
+    const idx = PHRASES[from].findIndex(p => p.toLowerCase() === input.toLowerCase());
+    const output = document.getElementById('translateOutput');
+    if(idx !== -1){
+      output.textContent = PHRASES[to][idx];
+    } else if(input === ''){
+      output.textContent = "Écris ou choisis une phrase à traduire.";
+    } else {
+      output.textContent = "Phrase non reconnue dans cette démo — seules les phrases suggérées ci-dessous sont traduites pour l'instant.";
+    }
+  }
+  function renderPhraseChips(){
+    const from = document.getElementById('langFrom').value;
+    const chips = document.getElementById('phraseChips');
+    chips.innerHTML = PHRASES[from].map(p => `<span class="phrase-chip" onclick="document.getElementById('translateInput').value='${p.replace(/'/g,"\\'")}'; translateText();">${p}</span>`).join('');
+  }
+  document.getElementById('langFrom').addEventListener('change', renderPhraseChips);
+  renderPhraseChips();
+
+  /* ---------- ITINÉRAIRE ---------- */
+  let itinDays = [
+    { title: 'Jour 1', activities: ['Arrivée et installation à l\'hôtel'] }
+  ];
+  function renderItinerary(){
+    const list = document.getElementById('itinDaysList');
+    list.innerHTML = itinDays.map((day, di) => `
+      <div class="itin-day">
+        <div class="itin-day-head">
+          <h4>${day.title}</h4>
+          <button onclick="removeItinDay(${di})">Supprimer le jour</button>
+        </div>
+        ${day.activities.map((act, ai) => `
+          <div class="itin-activity">
+            <span>•</span>
+            <input value="${act.replace(/"/g,'&quot;')}" onchange="updateActivity(${di},${ai},this.value)">
+            <button class="remove-act" onclick="removeActivity(${di},${ai})">✕</button>
+          </div>
+        `).join('')}
+        <button class="add-activity-btn" onclick="addActivity(${di})">+ Ajouter une activité</button>
+      </div>
+    `).join('');
+  }
+  function addItinDay(){
+    itinDays.push({ title: `Jour ${itinDays.length + 1}`, activities: [] });
+    renderItinerary();
+  }
+  function removeItinDay(index){
+    itinDays.splice(index, 1);
+    renderItinerary();
+  }
+  function addActivity(dayIndex){
+    itinDays[dayIndex].activities.push('Nouvelle activité');
+    renderItinerary();
+  }
+  function updateActivity(dayIndex, actIndex, value){
+    itinDays[dayIndex].activities[actIndex] = value;
+  }
+  function removeActivity(dayIndex, actIndex){
+    itinDays[dayIndex].activities.splice(actIndex, 1);
+    renderItinerary();
+  }
+  renderItinerary();
+  convertCurrency();
+
+  /* ---------- HÔTELS ---------- */
+  const HOTEL_NAMES = ['Le Méridien', 'Hôtel Beau Rivage', 'Novotel Central', 'Résidence des Palmiers', 'Maison Bellevue', 'Ibis Style', 'Villa Azur', 'Grand Hôtel du Parc'];
+  const AMENITIES_POOL = ['Wifi gratuit', 'Piscine', 'Petit-déj inclus', 'Climatisation', 'Parking', 'Spa', 'Salle de sport', 'Bar'];
+
+  let currentHotels = [];
+
+  function generateMockHotels(destination){
+    const hotels = [];
+    const count = 5 + Math.floor(Math.random() * 4);
+    for(let i = 0; i < count; i++){
+      const name = HOTEL_NAMES[Math.floor(Math.random() * HOTEL_NAMES.length)] + ' ' + (i+1);
+      const stars = 2 + Math.floor(Math.random() * 4);
+      const rating = (6.5 + Math.random() * 3.3).toFixed(1);
+      const pricePerNight = 35 + Math.floor(Math.random() * 220);
+      const shuffled = [...AMENITIES_POOL].sort(() => 0.5 - Math.random());
+      const amenities = shuffled.slice(0, 3 + Math.floor(Math.random() * 2));
+      hotels.push({
+        name: name,
+        destination: destination,
+        stars: stars,
+        rating: rating,
+        pricePerNight: pricePerNight,
+        amenities: amenities
+      });
+    }
+    return hotels;
+  }
+
+  function searchHotels(){
+    const destination = document.getElementById('hotelDestination').value || 'Destination';
+    currentHotels = generateMockHotels(destination);
+    sortHotels('price');
+    document.getElementById('hotelRouteTitle').textContent = `Hôtels à ${destination}`;
+    document.getElementById('hotelResultsSection').style.display = 'block';
+    document.getElementById('hotelResultsSection').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function sortHotels(by){
+    document.querySelectorAll('#hotelsPanel .sort-chip').forEach(c => c.classList.remove('active'));
+    event.target.classList.add('active');
+
+    if(by === 'price') currentHotels.sort((a,b) => a.pricePerNight - b.pricePerNight);
+    if(by === 'rating') currentHotels.sort((a,b) => b.rating - a.rating);
+    if(by === 'stars') currentHotels.sort((a,b) => b.stars - a.stars);
+
+    renderHotels();
+  }
+
+  function renderHotels(){
+    const list = document.getElementById('hotelList');
+    document.getElementById('hotelResultCount').textContent = `${currentHotels.length} résultats`;
+    list.innerHTML = currentHotels.map((h, i) => `
+      <div class="hotel-card" onclick="openHotelDetail(${i})">
+        <div class="hotel-image">Photo de l'hôtel</div>
+        <div class="hotel-body">
+          <div class="hotel-top">
+            <div>
+              <div class="hotel-name">${h.name}</div>
+              <div class="hotel-stars">${'★'.repeat(h.stars)}</div>
+            </div>
+          </div>
+          <div class="hotel-location">${h.destination}</div>
+          <div class="hotel-amenities">
+            ${h.amenities.map(a => `<span class="amenity-chip">${a}</span>`).join('')}
+          </div>
+          <div class="hotel-bottom">
+            <div class="hotel-rating">
+              <span class="score">${h.rating}</span> Très bien
+            </div>
+            <div>
+              <div class="price">${h.pricePerNight} € <span style="font-size:11px; font-weight:400;">/ nuit</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function openHotelDetail(index){
+    const h = currentHotels[index];
+    document.getElementById('detailContent').innerHTML = `
+      <h3>${h.name}</h3>
+      <div class="detail-row"><span class="label">Destination</span><span>${h.destination}</span></div>
+      <div class="detail-row"><span class="label">Classement</span><span>${'★'.repeat(h.stars)}</span></div>
+      <div class="detail-row"><span class="label">Note voyageurs</span><span>${h.rating} / 10</span></div>
+      <div class="detail-row"><span class="label">Équipements</span><span>${h.amenities.join(', ')}</span></div>
+      <div class="detail-row"><span class="label">Prix / nuit</span><span>${h.pricePerNight} €</span></div>
+      <button class="book-btn" onclick="startPayment(${h.pricePerNight}, '${h.name} — ${h.destination}')">Réserver cet hôtel</button>
+    `;
+    document.getElementById('overlay').classList.add('open');
+    document.getElementById('detailSheet').classList.add('open');
+  }
+
+  /* ---------- PAIEMENT (CinetPay) ---------- */
+  async function startPayment(amount, description){
+    const customerName = prompt('Ton nom complet ?');
+    if(!customerName) return;
+    const customerPhone = prompt('Ton numéro de téléphone (avec indicatif, ex: 22961000000) ?');
+    if(!customerPhone) return;
+
+    try {
+      const res = await fetch('/api/create-cinetpay-payment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: Math.round(amount * 655), description, customerName, customerPhone })
+      });
+      const data = await res.json();
+      if(!res.ok || !data.paymentUrl) throw new Error(data.error || 'Réponse invalide');
+      window.location.href = data.paymentUrl;
+    } catch(err){
+      alert("Le paiement n'est pas encore actif : " + err.message);
+    }
+  }
+</script>
+
+</body>
+</html>
