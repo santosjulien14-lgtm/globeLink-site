@@ -898,3 +898,253 @@
     transactions.unshift({ name: 'Ajout de fonds', date: 'À l\'instant', amount: amount, positive: true, icon: '➕' });
     renderWallet();
   }
+renderWallet();
+
+  /* ---------- GPS (fonctionnalité réelle) ---------- */
+  const LANDMARKS = [
+    { name: 'Aéroport le plus proche (exemple)', lat: 6.3573, lon: 2.3844 },
+    { name: 'Centre-ville (exemple)', lat: 6.3703, lon: 2.3912 },
+    { name: 'Port (exemple)', lat: 6.3489, lon: 2.4283 }
+  ];
+  function haversineDistance(lat1, lon1, lat2, lon2){
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180) * Math.cos(lat2*Math.PI/180) * Math.sin(dLon/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+  }
+  function getMyLocation(){
+    const status = document.getElementById('gpsStatus');
+    const coords = document.getElementById('gpsCoords');
+    const landmarks = document.getElementById('landmarkList');
+    status.textContent = 'Localisation en cours...';
+    coords.textContent = '';
+    landmarks.innerHTML = '';
+
+    if(!navigator.geolocation){
+      status.textContent = 'La géolocalisation n\'est pas disponible sur cet appareil/navigateur.';
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const lat = position.coords.latitude;
+        const lon = position.coords.longitude;
+        status.textContent = '✅ Position trouvée';
+        coords.textContent = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+        landmarks.innerHTML = LANDMARKS.map(l => {
+          const d = haversineDistance(lat, lon, l.lat, l.lon);
+          return `<div class="landmark-item"><span>${l.name}</span><span class="landmark-dist">${d.toFixed(1)} km</span></div>`;
+        }).join('');
+      },
+      (error) => {
+        status.textContent = 'Localisation refusée ou indisponible. Vérifie les autorisations de localisation de ton navigateur pour ce site.';
+      }
+    );
+  }
+
+  /* ---------- ASSISTANT IA ---------- */
+  let chatHistory = [];
+  function renderChat(){
+    const box = document.getElementById('chatMessages');
+    if(chatHistory.length === 0){
+      box.innerHTML = '<p class="chat-empty">Pose une question sur ta destination, ton itinéraire, ou les formalités de voyage...</p>';
+      return;
+    }
+    box.innerHTML = chatHistory.map(m => `<div class="chat-msg ${m.role === 'user' ? 'user' : 'ai'}${m.thinking ? ' thinking' : ''}">${m.content}</div>`).join('');
+    box.scrollTop = box.scrollHeight;
+  }
+  async function sendChatMsg(){
+    const input = document.getElementById('chatInput');
+    const msg = input.value.trim();
+    if(!msg) return;
+    chatHistory.push({ role: 'user', content: msg });
+    input.value = '';
+    renderChat();
+    chatHistory.push({ role: 'assistant', content: 'Réflexion...', thinking: true });
+    renderChat();
+    try {
+      const apiMessages = chatHistory.filter(m => !m.thinking).map(m => ({ role: m.role, content: m.content }));
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "claude-sonnet-4-6",
+          max_tokens: 1000,
+          system: "Tu es l'assistant de voyage GlobeLink. Réponds en français, de façon utile et concise (2-4 phrases), sur des sujets liés au voyage : destinations, formalités, conseils pratiques.",
+          messages: apiMessages
+        })
+      });
+      const data = await response.json();
+      const reply = data.content.filter(b => b.type === 'text').map(b => b.text).join('\n') || "Désolé, je n'ai pas pu répondre.";
+      chatHistory.pop();
+      chatHistory.push({ role: 'assistant', content: reply });
+    } catch(err){
+      chatHistory.pop();
+      chatHistory.push({ role: 'assistant', content: "Erreur : cet assistant ne fonctionne que dans la conversation Claude pour l'instant, pas encore sur le site déployé." });
+    }
+    renderChat();
+  }
+
+  /* ---------- SUPABASE ---------- */
+  const SUPABASE_URL = 'https://mpcymdzwfjaoytqemztv.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_X9vIO4E8wbI8gntKJYEbCA_LbNyoWql';
+  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  let currentUser = null;
+  let selectedRating = 5;
+
+  async function checkSession(){
+    const { data } = await sb.auth.getSession();
+    currentUser = data.session ? data.session.user : null;
+    renderAuthArea();
+  }
+
+  function renderAuthArea(){
+    const area = document.getElementById('authArea');
+    if(currentUser){
+      area.innerHTML = `
+        <div class="user-card">
+          <div class="avatar">${currentUser.email.charAt(0).toUpperCase()}</div>
+          <div style="font-weight:700; margin-bottom:4px;">${currentUser.email}</div>
+          <div style="font-size:12px; color:var(--muted); margin-bottom:16px;">Connecté</div>
+          <button class="auth-btn secondary" onclick="logout()">Se déconnecter</button>
+        </div>`;
+      document.getElementById('reviewForm').style.display = 'block';
+      document.getElementById('avisNotice').textContent = '⭐ Tu es connecté, tu peux poster un avis.';
+      document.getElementById('serviceForm').style.display = 'block';
+      document.getElementById('marketNotice').textContent = '🏪 Tu es connecté, tu peux publier un service.';
+    } else {
+      area.innerHTML = `
+        <div class="auth-card">
+          <input type="email" id="authEmail" placeholder="Email">
+          <input type="password" id="authPassword" placeholder="Mot de passe (6 caractères min)">
+          <button class="auth-btn" onclick="signUp()">Créer un compte</button>
+          <button class="auth-btn secondary" onclick="signIn()">Se connecter</button>
+          <p class="auth-msg" id="authMsg"></p>
+        </div>`;
+      document.getElementById('reviewForm').style.display = 'none';
+      document.getElementById('avisNotice').textContent = '⭐ Connecte-toi dans l\'onglet Compte pour pouvoir poster un avis. Tout le monde peut lire les avis.';
+      document.getElementById('serviceForm').style.display = 'none';
+      document.getElementById('marketNotice').textContent = '🏪 Connecte-toi dans l\'onglet Compte pour publier un service (chauffeur, guide, hôtel...). Tout le monde peut voir les services.';
+    }
+  }
+
+  async function signUp(){
+    const email = document.getElementById('authEmail').value.trim();
+    const password = document.getElementById('authPassword').value;
+    const msg = document.getElementById('authMsg');
+    if(!email || password.length < 6){ msg.textContent = 'Email valide + mot de passe de 6 caractères minimum.'; return; }
+    msg.textContent = 'Création en cours...';
+    const { data, error } = await sb.auth.signUp({ email, password });
+    if(error){ msg.textContent = 'Erreur : ' + error.message; return; }
+    msg.textContent = 'Compte créé ! Vérifie ton email si une confirmation est demandée, sinon tu es déjà connecté.';
+    currentUser = data.user;
+    if(data.session) renderAuthArea();
+  }
+
+  async function signIn(){
+    const email = document.getElementById('authEmail').value.trim();
+    const password = document.getElementById('authPassword').value;
+    const msg = document.getElementById('authMsg');
+    msg.textContent = 'Connexion en cours...';
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    if(error){ msg.textContent = 'Erreur : ' + error.message; return; }
+    currentUser = data.user;
+    renderAuthArea();
+  }
+
+  async function logout(){
+    await sb.auth.signOut();
+    currentUser = null;
+    renderAuthArea();
+  }
+
+  function setRating(n){
+    selectedRating = n;
+    document.querySelectorAll('#starPicker span').forEach((s, i) => {
+      s.classList.toggle('filled', i < n);
+    });
+  }
+  setRating(5);
+
+  async function submitReview(){
+    if(!currentUser){ alert('Connecte-toi d\'abord.'); return; }
+    const itemName = document.getElementById('reviewItemName').value.trim();
+    const itemType = document.getElementById('reviewItemType').value;
+    const comment = document.getElementById('reviewComment').value.trim();
+    if(!itemName){ alert('Indique le nom du lieu/service.'); return; }
+    const { error } = await sb.from('reviews').insert({
+      user_id: currentUser.id,
+      item_name: itemName,
+      item_type: itemType,
+      rating: selectedRating,
+      comment: comment
+    });
+    if(error){ alert('Erreur : ' + error.message); return; }
+    document.getElementById('reviewItemName').value = '';
+    document.getElementById('reviewComment').value = '';
+    loadReviews();
+  }
+
+  async function loadReviews(){
+    const { data, error } = await sb.from('reviews').select('*').order('created_at', { ascending: false });
+    const list = document.getElementById('reviewsList');
+    if(error){ list.innerHTML = `<p class="chat-empty">Erreur de chargement : ${error.message}</p>`; return; }
+    if(!data || data.length === 0){ list.innerHTML = '<p class="chat-empty">Aucun avis pour l\'instant. Sois le premier !</p>'; return; }
+    list.innerHTML = data.map(r => `
+      <div class="review-item">
+        <div class="top">
+          <span class="item-name">${r.item_name}</span>
+          <span class="stars">${'★'.repeat(r.rating)}${'☆'.repeat(5 - r.rating)}</span>
+        </div>
+        <div class="comment">${r.comment || ''}</div>
+        <div class="meta">${r.item_type} · ${new Date(r.created_at).toLocaleDateString('fr-FR')}</div>
+      </div>
+    `).join('');
+  }
+
+  async function submitService(){
+    if(!currentUser){ alert('Connecte-toi d\'abord.'); return; }
+    const category = document.getElementById('serviceCategory').value;
+    const title = document.getElementById('serviceTitle').value.trim();
+    const description = document.getElementById('serviceDesc').value.trim();
+    const price = document.getElementById('servicePrice').value.trim();
+    const contact = document.getElementById('serviceContact').value.trim();
+    if(!title || !contact){ alert('Indique au moins un titre et un contact.'); return; }
+    const { error } = await sb.from('services').insert({
+      provider_id: currentUser.id,
+      category, title, description, price, contact
+    });
+    if(error){ alert('Erreur : ' + error.message); return; }
+    document.getElementById('serviceTitle').value = '';
+    document.getElementById('serviceDesc').value = '';
+    document.getElementById('servicePrice').value = '';
+    document.getElementById('serviceContact').value = '';
+    loadServices();
+  }
+
+  async function loadServices(){
+    const { data, error } = await sb.from('services').select('*').order('created_at', { ascending: false });
+    const list = document.getElementById('servicesList');
+    if(error){ list.innerHTML = `<p class="chat-empty">Erreur de chargement : ${error.message}</p>`; return; }
+    if(!data || data.length === 0){ list.innerHTML = '<p class="chat-empty">Aucun service publié pour l\'instant.</p>'; return; }
+    list.innerHTML = data.map(s => `
+      <div class="service-item">
+        <div class="top">
+          <span class="title">${s.title}</span>
+          <span class="category">${s.category}</span>
+        </div>
+        <div class="desc">${s.description || ''}</div>
+        <div class="bottom">
+          <span class="price">${s.price || ''}</span>
+          <button class="contact-btn" onclick="alert('Contact : ${s.contact.replace(/'/g,\"\\'\")}')">Voir le contact</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  checkSession();
+
+  /* ---------- TAXI ---------- */
+  const TAXI_TYPES = [
